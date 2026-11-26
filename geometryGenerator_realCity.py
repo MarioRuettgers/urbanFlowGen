@@ -311,6 +311,7 @@ def is_exact_location_mode():
 
 _OVERTURE_STAC_CACHE = {}
 _OVERTURE_DATASET_CACHE = {}
+_OVERTURE_RELEASE_ALIAS = {}
 
 
 def fetch_overture_records(bbox):
@@ -323,17 +324,31 @@ def fetch_overture_records(bbox):
     import pyarrow.fs as pa_fs
     import pyarrow.parquet as pq
 
-    release = city_config['settings'].get('overture_release')
-    if not release:
+    def latest_release():
         catalog = requests.get(
             'https://stac.overturemaps.org/catalog.json', timeout=30
         )
         catalog.raise_for_status()
-        release = catalog.json()['latest']
+        return catalog.json()['latest']
+
+    pinned = city_config['settings'].get('overture_release')
+    release = _OVERTURE_RELEASE_ALIAS.get(pinned, pinned) or latest_release()
 
     if release not in _OVERTURE_STAC_CACHE:
         index_url = f'https://stac.overturemaps.org/{release}/collections.parquet'
         response = requests.get(index_url, timeout=30)
+        if response.status_code == 404 and pinned:
+            # Overture only keeps the most recent releases online.
+            latest = latest_release()
+            print(
+                f" Warning: Overture release '{pinned}' is no longer hosted; "
+                f"using latest release '{latest}'. "
+                "Update overture_release in config_realCity.toml."
+            )
+            _OVERTURE_RELEASE_ALIAS[pinned] = latest
+            release = latest
+            index_url = f'https://stac.overturemaps.org/{release}/collections.parquet'
+            response = requests.get(index_url, timeout=30)
         response.raise_for_status()
         _OVERTURE_STAC_CACHE[release] = pq.read_table(io.BytesIO(response.content))
 

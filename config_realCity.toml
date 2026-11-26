@@ -16,7 +16,8 @@ data_source = "overture_geopandas"
 #data_source = "global_building_atlas"
 
 # Pin the release so parallel samples do not repeatedly query the STAC catalog.
-overture_release = "2026-09-23.1"
+# Overture only hosts the latest ~2 releases; a retired pin falls back to the latest one.
+overture_release = "2026-11-18.0"
 # Circular domain radius (meters)
 # This value × 2 = diameter of the urban area to collect
 # Example: 500m → diameter 1000m (1km × 1km circular area)
